@@ -1,20 +1,16 @@
 # Configurações da Tela
-LARGURA = 800
-ALTURA = 600
+LARGURA = 600
+ALTURA = 750
+TITULO = "Defensor Estelar - Desafio CCM Elias Abrahão"
 FPS = 60
-TITULO = "Desafio Python CCM - Batalha Espacial"
 
-# Cores (RGB)
+# Cores Retrô (RGB)
 PRETO = (10, 10, 25)
 BRANCO = (255, 255, 255)
-AZUL_NAVE = (50, 150, 255)
-VERDE_ALIEN = (50, 220, 100)
-ROXO_ALIEN = (180, 70, 255)
-VERMELHO_CHEFAO = (255, 50, 50)
-AMARELO_TIRO = (255, 230, 50)
 CIANO = (0, 255, 255)
-
-# Configurações do Jogador
-VELOCIDADE_JOGADOR = 6
-VIDAS_INICIAIS = 3
-COOLDOWN_TIRO = 300  # milissegundos entre tiros
+AMARELO = (255, 220, 0)
+VERMELHO = (255, 60, 60)
+VERDE = (50, 255, 100)
+ROXO = (180, 50, 255)
+LARANJA = (255, 140, 0)
+AZUL_NAVE = (30, 120, 255)

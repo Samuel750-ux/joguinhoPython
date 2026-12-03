@@ -1,146 +1,183 @@
-import os
-import random
 import pygame
-from config import LARGURA, ALTURA, FPS, TITULO, PRETO, BRANCO
-from src.player import Jogador
-from src.levels import carregar_fase
-from src.ui import Interface
+import random
+from config import *
+from assets import *
+from entidades import Jogador, Inimigo, Boss, Tiro, Particula
 
-def carregar_som(nome_arquivo):
-    caminho = os.path.join("assets", "sounds", nome_arquivo)
-    if os.path.exists(caminho):
-        return pygame.mixer.Sound(caminho)
-    return None
+pygame.init()
+TELA = pygame.display.set_mode((LARGURA, ALTURA))
+pygame.display.set_caption(TITULO)
 
 def main():
-    pygame.init()
-    pygame.mixer.init()
-    tela = pygame.display.set_mode((LARGURA, ALTURA))
-    pygame.display.set_caption(TITULO)
-    relogio = pygame.time.Clock()
-
-    som_tiro = carregar_som("shoot.wav")
-    som_explosao = carregar_som("explosion.wav")
-    caminho_musica = os.path.join("assets", "sounds", "bg_music.ogg")
-    if os.path.exists(caminho_musica):
-        pygame.mixer.music.load(caminho_musica)
-        pygame.mixer.music.set_volume(0.4)
-        pygame.mixer.music.play(-1)
+    clock = pygame.time.Clock()
+    fonte = pygame.font.SysFont("Courier", 20, bold=True)
+    fonte_grande = pygame.font.SysFont("Courier", 36, bold=True)
 
     estrelas = [[random.randint(0, LARGURA), random.randint(0, ALTURA), random.randint(1, 3)] for _ in range(60)]
 
-    ui = Interface()
-    estado = "INICIO"
-    pontos = 0
+    def iniciar_jogo():
+        jogador = Jogador()
+        grupo_jogador = pygame.sprite.GroupSingle(jogador)
+        inimigos = pygame.sprite.Group()
+        tiros_jogador = pygame.sprite.Group()
+        tiros_inimigos = pygame.sprite.Group()
+        particulas = pygame.sprite.Group()
+        boss_grupo = pygame.sprite.GroupSingle()
+        return jogador, grupo_jogador, inimigos, tiros_jogador, tiros_inimigos, particulas, boss_grupo
+
+    def criar_onda(fase, inimigos, boss_grupo):
+        inimigos.empty()
+        if fase < 3:
+            for linha in range(3 + fase):
+                for col in range(8):
+                    tipo = 2 if (fase == 2 and linha < 2) else 1
+                    inimigos.add(Inimigo(60 + col * 60, 70 + linha * 45, tipo))
+        else:
+            boss_grupo.add(Boss())
+
+    jogador, grupo_jogador, inimigos, tiros_jogador, tiros_inimigos, particulas, boss_grupo = iniciar_jogo()
     fase = 1
-
-    jogador = Jogador()
-    grupo_jogador = pygame.sprite.GroupSingle(jogador)
-    grupo_inimigos = pygame.sprite.Group()
-    grupo_chefao = pygame.sprite.GroupSingle()
-    tiros_jogador = pygame.sprite.Group()
-    tiros_inimigos = pygame.sprite.Group()
-
-    def reiniciar_jogo():
-        nonlocal pontos, fase, estado
-        pontos = 0
-        fase = 1
-        estado = "JOGANDO"
-        jogador.vidas = 3
-        jogador.rect.midbottom = (LARGURA // 2, ALTURA - 20)
-        tiros_jogador.empty()
-        tiros_inimigos.empty()
-        carregar_fase(fase, grupo_inimigos, grupo_chefao)
+    pontuacao = 0
+    vel_inimigos = 2
+    estado = "INICIO"
+    criar_onda(fase, inimigos, boss_grupo)
 
     rodando = True
     while rodando:
-        relogio.tick(FPS)
-
+        clock.tick(FPS)
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
                 rodando = False
-
             if evento.type == pygame.KEYDOWN:
-                if estado == "INICIO" and evento.key == pygame.K_RETURN:
-                    reiniciar_jogo()
-                elif estado in ("GAME_OVER", "VITORIA") and evento.key == pygame.K_r:
-                    reiniciar_jogo()
+                if estado in ["INICIO", "GAMEOVER", "VITORIA"] and evento.key == pygame.K_RETURN:
+                    jogador, grupo_jogador, inimigos, tiros_jogador, tiros_inimigos, particulas, boss_grupo = iniciar_jogo()
+                    fase = 1
+                    pontuacao = 0
+                    vel_inimigos = 2
+                    criar_onda(fase, inimigos, boss_grupo)
+                    estado = "JOGANDO"
 
-        tela.fill(PRETO)
+        # Fundo Estrelado
+        TELA.fill(PRETO)
         for estrela in estrelas:
             estrela[1] += estrela[2]
             if estrela[1] > ALTURA:
                 estrela[1] = 0
                 estrela[0] = random.randint(0, LARGURA)
-            pygame.draw.circle(tela, BRANCO, (estrela[0], estrela[1]), 1)
+            pygame.draw.rect(TELA, BRANCO, (estrela[0], estrela[1], estrela[2], estrela[2]))
 
         if estado == "INICIO":
-            ui.desenhar_tela_inicial(tela)
+            titulo = fonte_grande.render("DEFENSOR ESTELAR", True, AMARELO)
+            sub = fonte.render("Desafio Python - CCM Elias Abrahão", True, CIANO)
+            inst1 = fonte.render("Setas ou WASD: Mover | Espaço: Atirar", True, BRANCO)
+            inst2 = fonte.render("Pressione ENTER para iniciar", True, VERDE)
+            TELA.blit(titulo, titulo.get_rect(center=(LARGURA // 2, 250)))
+            TELA.blit(sub, sub.get_rect(center=(LARGURA // 2, 300)))
+            TELA.blit(inst1, inst1.get_rect(center=(LARGURA // 2, 380)))
+            TELA.blit(inst2, inst2.get_rect(center=(LARGURA // 2, 440)))
 
         elif estado == "JOGANDO":
             teclas = pygame.key.get_pressed()
             if teclas[pygame.K_SPACE]:
-                jogador.atirar(tiros_jogador, som_tiro)
+                jogador.atirar(tiros_jogador)
 
             grupo_jogador.update()
-            grupo_inimigos.update()
-            grupo_chefao.update()
             tiros_jogador.update()
             tiros_inimigos.update()
+            particulas.update()
 
-            for inimigo in grupo_inimigos:
-                inimigo.tentar_atirar(tiros_inimigos)
-                if inimigo.rect.bottom >= jogador.rect.top:
-                    estado = "GAME_OVER"
+            bater_borda = False
+            for inimigo in inimigos:
+                inimigo.update(vel_inimigos)
+                if inimigo.rect.right >= LARGURA - 10 or inimigo.rect.left <= 10:
+                    bater_borda = True
+                if random.random() < 0.002 * fase:
+                    tiros_inimigos.add(Tiro(inimigo.rect.centerx, inimigo.rect.bottom, 5, VERMELHO))
 
-            if grupo_chefao.sprite:
-                grupo_chefao.sprite.tentar_atirar(tiros_inimigos)
+            if bater_borda:
+                for inimigo in inimigos:
+                    inimigo.direcao *= -1
+                    inimigo.rect.y += 15
+                    if inimigo.rect.bottom >= jogador.rect.top:
+                        estado = "GAMEOVER"
 
-            acertos = pygame.sprite.groupcollide(grupo_inimigos, tiros_jogador, True, True)
-            for inimigo_atingido in acertos:
-                pontos += inimigo_atingido.pontos
-                if som_explosao:
-                    som_explosao.play()
+            if boss_grupo.sprite:
+                boss_grupo.sprite.update(tiros_inimigos)
 
-            if grupo_chefao.sprite:
-                acertos_boss = pygame.sprite.spritecollide(grupo_chefao.sprite, tiros_jogador, True)
-                for _ in acertos_boss:
-                    grupo_chefao.sprite.vida -= 1
-                    if grupo_chefao.sprite.vida <= 0:
-                        pontos += grupo_chefao.sprite.pontos
-                        if som_explosao:
-                            som_explosao.play()
-                        grupo_chefao.empty()
+            # Colisões Tiros x Inimigos
+            colisoes = pygame.sprite.groupcollide(inimigos, tiros_jogador, False, True)
+            for inimigo, tiros in colisoes.items():
+                inimigo.hp -= len(tiros)
+                if inimigo.hp <= 0:
+                    SOM_EXPLOSAO.play()
+                    pontuacao += 100 * inimigo.tipo
+                    for _ in range(12):
+                        particulas.add(Particula(inimigo.rect.centerx, inimigo.rect.centery, VERDE))
+                    inimigo.kill()
 
+            # Colisões Tiros x Boss
+            if boss_grupo.sprite:
+                hits_boss = pygame.sprite.spritecollide(boss_grupo.sprite, tiros_jogador, True)
+                for _ in hits_boss:
+                    boss_grupo.sprite.hp -= 1
+                    pontuacao += 50
+                    particulas.add(Particula(boss_grupo.sprite.rect.centerx, boss_grupo.sprite.rect.bottom, LARANJA))
+                    if boss_grupo.sprite.hp <= 0:
+                        SOM_EXPLOSAO.play()
+                        pontuacao += 2000
+                        boss_grupo.empty()
+                        estado = "VITORIA"
+
+            # Colisões Tiros Inimigos x Jogador
             if pygame.sprite.spritecollide(jogador, tiros_inimigos, True):
+                SOM_DANO.play()
                 jogador.vidas -= 1
-                if som_explosao:
-                    som_explosao.play()
+                jogador.tiro_duplo = False
+                for _ in range(15):
+                    particulas.add(Particula(jogador.rect.centerx, jogador.rect.centery, VERMELHO))
                 if jogador.vidas <= 0:
-                    estado = "GAME_OVER"
+                    estado = "GAMEOVER"
 
-            if len(grupo_inimigos) == 0 and len(grupo_chefao) == 0:
-                if fase < 3:
-                    fase += 1
-                    tiros_jogador.empty()
-                    tiros_inimigos.empty()
-                    carregar_fase(fase, grupo_inimigos, grupo_chefao)
-                else:
-                    estado = "VITORIA"
+            # Próxima Fase
+            if len(inimigos) == 0 and not boss_grupo.sprite and estado == "JOGANDO":
+                fase += 1
+                SOM_POWERUP.play()
+                jogador.tiro_duplo = True
+                vel_inimigos += 0.8
+                criar_onda(fase, inimigos, boss_grupo)
 
-            grupo_jogador.draw(tela)
-            grupo_inimigos.draw(tela)
-            grupo_chefao.draw(tela)
-            tiros_jogador.draw(tela)
-            tiros_inimigos.draw(tela)
+            grupo_jogador.draw(TELA)
+            inimigos.draw(TELA)
+            boss_grupo.draw(TELA)
+            tiros_jogador.draw(TELA)
+            tiros_inimigos.draw(TELA)
+            particulas.draw(TELA)
 
-            if grupo_chefao.sprite:
-                grupo_chefao.sprite.desenhar_barra_vida(tela)
+            # Barra de Vida do Boss
+            if boss_grupo.sprite:
+                b = boss_grupo.sprite
+                pygame.draw.rect(TELA, VERMELHO, (150, 40, 300, 12))
+                largura_hp = int(300 * (b.hp / b.hp_max))
+                pygame.draw.rect(TELA, VERDE, (150, 40, largura_hp, 12))
 
-            ui.desenhar_hud(tela, pontos, jogador.vidas, fase)
+            hud = fonte.render(f"PONTOS: {pontuacao}  |  VIDAS: {jogador.vidas}  |  FASE: {fase}", True, BRANCO)
+            TELA.blit(hud, (15, 10))
 
-        elif estado in ("GAME_OVER", "VITORIA"):
-            ui.desenhar_game_over(tela, pontos, vitoria=(estado == "VITORIA"))
+        elif estado == "GAMEOVER":
+            txt = fonte_grande.render("FIM DE JOGO!", True, VERMELHO)
+            pts = fonte.render(f"Pontuação Final: {pontuacao}", True, AMARELO)
+            ret = fonte.render("Pressione ENTER para jogar novamente", True, BRANCO)
+            TELA.blit(txt, txt.get_rect(center=(LARGURA // 2, 300)))
+            TELA.blit(pts, pts.get_rect(center=(LARGURA // 2, 360)))
+            TELA.blit(ret, ret.get_rect(center=(LARGURA // 2, 420)))
+
+        elif estado == "VITORIA":
+            txt = fonte_grande.render("MISSÃO CUMPRIDA!", True, VERDE)
+            pts = fonte.render(f"Você derrotou o Chefão! Pontos: {pontuacao}", True, AMARELO)
+            ret = fonte.render("Pressione ENTER para jogar novamente", True, BRANCO)
+            TELA.blit(txt, txt.get_rect(center=(LARGURA // 2, 300)))
+            TELA.blit(pts, pts.get_rect(center=(LARGURA // 2, 360)))
+            TELA.blit(ret, ret.get_rect(center=(LARGURA // 2, 420)))
 
         pygame.display.flip()
 
